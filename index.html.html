@@ -1,0 +1,871 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>籃球轉播記分（綠幕版）</title>
+<style>
+:root{--led:#ffb224;--ink:#0a0a0e;--panel:rgba(18,20,24,.95);--line:#33373e;--fg:#ece9e3;--mut:#9a958c;--acc:#7aa9ec;
+  --ui:'Noto Sans TC','PingFang TC','Microsoft JhengHei',system-ui,-apple-system,sans-serif;
+  --num:'Teko','Arial Narrow','Bahnschrift',Impact,sans-serif}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:#00b140;color:var(--fg);font-family:var(--ui);font-size:14px;overflow:hidden}
+body.clean{cursor:none}
+body.clean.show{cursor:auto}
+#stage{position:fixed;inset:0;container-type:size;--u:calc(var(--k,1)*1cqw);pointer-events:none;z-index:5;color:#fff;font-family:var(--ui)}
+#stage *{box-sizing:border-box}
+/* ---- overlay ---- */
+.pos{position:absolute;left:50%;transform:translateX(-50%);width:calc(var(--u)*80);max-width:98cqw;display:flex;flex-direction:column;gap:calc(var(--u)*.6)}
+.pos.bottom{bottom:calc(var(--u)*3)}.pos.top{top:calc(var(--u)*3)}
+.tag{align-self:center;background:rgba(10,10,14,.92);color:#d9c7a3;font-size:calc(var(--u)*1.5);font-weight:700;padding:calc(var(--u)*.3) calc(var(--u)*1.4);border-radius:calc(var(--u)*.6);letter-spacing:.06em}
+.bar{display:grid;grid-template-columns:1fr auto 1fr;background:rgba(10,10,14,.94);border-radius:calc(var(--u)*1);box-shadow:0 calc(var(--u)*.4) calc(var(--u)*2) rgba(0,0,0,.5)}
+.side{position:relative;display:flex;align-items:center;gap:calc(var(--u)*1.2);padding:calc(var(--u)*.9) calc(var(--u)*1.6);min-width:0;border-radius:calc(var(--u)*1)}
+.side.r{flex-direction:row-reverse}
+.chip{display:block;width:calc(var(--u)*.9);align-self:stretch;min-height:calc(var(--u)*3);border-radius:calc(var(--u)*.3);background:var(--tc);flex:none}
+.nm{flex:1;min-width:0;font-size:calc(var(--u)*2.4);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.side.r .nm{text-align:right}
+.sc{font-family:var(--num);font-size:calc(var(--u)*6.4);line-height:.85;font-weight:600;font-variant-numeric:tabular-nums;min-width:calc(var(--u)*6.5);text-align:center}
+.mid{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(var(--u)*.5) calc(var(--u)*2);background:#1c1b22;gap:calc(var(--u)*.1)}
+.per{font-size:calc(var(--u)*1.6);font-weight:700;color:#d9c7a3;letter-spacing:.06em;white-space:nowrap}
+.mrow{display:flex;align-items:center;gap:calc(var(--u)*1)}
+.clk{font-family:var(--num);font-size:calc(var(--u)*5);line-height:.85;font-weight:500;color:var(--led);font-variant-numeric:tabular-nums}
+#stage{transition:opacity .45s ease,transform .45s ease}
+#stage.hid{opacity:0;transform:translateY(calc(var(--u)*3))}
+.tlogo{height:calc(var(--u)*3);width:auto;max-width:calc(var(--u)*4.4);object-fit:contain;margin:0 calc(var(--u)*.5);flex:none}
+.crow .tlogo{height:calc(var(--u)*2.3);max-width:calc(var(--u)*3.4);margin:0 calc(var(--u)*.4)}
+.ft .tlogo{height:calc(var(--u)*7);max-width:calc(var(--u)*10)}
+.in-wlogo{display:flex;flex-direction:column;align-items:center;gap:calc(var(--iu)*1.2);padding:0 calc(var(--iu)*1)}
+.in-wing.L .in-wlogo{padding-right:calc(var(--iu)*7)}.in-wing.R .in-wlogo{padding-left:calc(var(--iu)*7)}
+.in-wlogo img{max-height:calc(var(--iu)*19);max-width:calc(var(--iu)*22);object-fit:contain;filter:drop-shadow(0 calc(var(--iu)*.4) calc(var(--iu)*.8) rgba(0,0,0,.5))}
+.in-wlogo .in-wn2{font-weight:800;font-size:calc(var(--iu)*3);text-align:center;line-height:1.1;text-shadow:0 calc(var(--iu)*.3) calc(var(--iu)*.8) rgba(0,0,0,.5)}
+.in-lgimg{height:calc(var(--iu)*4.6);max-width:calc(var(--iu)*18);object-fit:contain;display:block;margin:0 auto}
+.lgrow{display:flex;align-items:center;gap:8px;margin:6px 0}
+.lgrow .thumb{width:44px;height:44px;border:1px dashed var(--line);border-radius:6px;object-fit:contain;background:#0d0f12;flex:none}
+.lgrow label.b{cursor:pointer;display:inline-block;text-align:center}
+.lgrow input[type=file]{display:none}
+#syCode{flex:1;width:auto}
+/* ---- 橫條記分板 ---- */
+.pos.stp{width:96cqw;max-width:96cqw;--u:1cqw}
+.st{display:flex;align-items:stretch;height:calc(var(--u)*6.8);background:#0b0b0e;border:calc(var(--u)*.15) solid #8a6d2b;border-radius:calc(var(--u)*.5);overflow:hidden;box-shadow:0 calc(var(--u)*.4) calc(var(--u)*1.6) rgba(0,0,0,.5)}
+.st>div{display:flex;align-items:center;justify-content:center;padding:0 calc(var(--u)*.9);border-left:calc(var(--u)*.12) solid #8a6d2b;white-space:nowrap;position:relative}
+.st>div:first-child{border-left:0}
+.st .lg{min-width:calc(var(--u)*9);font-style:italic;font-weight:900;font-size:calc(var(--u)*2.4);letter-spacing:.02em}
+.st .lg img{height:calc(var(--u)*4);max-width:calc(var(--u)*9);object-fit:contain}
+.st .tn{flex:1;min-width:0;background:var(--tc);gap:calc(var(--u)*.6);justify-content:flex-start;font-weight:800;font-size:calc(var(--u)*2.2);text-shadow:0 calc(var(--u)*.15) calc(var(--u)*.4) rgba(0,0,0,.5)}
+.st .tn .tl{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.st .tn .tlogo{height:calc(var(--u)*4.4);max-width:calc(var(--u)*5.5);margin:0}
+.st .tn .ff{margin-left:auto;font-size:calc(var(--u)*1.3);font-weight:800;background:rgba(0,0,0,.45);border-radius:calc(var(--u)*.3);padding:calc(var(--u)*.15) calc(var(--u)*.5);flex:none}
+.st .tn .ff.bn{background:#ffb224;color:#17120d}
+.st .to{flex-direction:column;font-weight:800;font-size:calc(var(--u)*1.1);line-height:1;gap:calc(var(--u)*.1);min-width:calc(var(--u)*3.6);color:#d9c7a3}
+.st .to .ff{font-size:calc(var(--u)*1.1);font-weight:800;margin-top:calc(var(--u)*.15);padding:0 calc(var(--u)*.3);border-radius:calc(var(--u)*.25);background:rgba(255,255,255,.14);color:#fff}.st .to .ff.bn{background:#ffb224;color:#17120d}
+.st .to b{font-size:calc(var(--u)*2.4);line-height:1;color:#fff;font-family:var(--num);font-weight:700}
+.st .scc{min-width:calc(var(--u)*6.5);font-family:var(--num);font-weight:700;font-size:calc(var(--u)*4.6);font-variant-numeric:tabular-nums}
+.st .pr{min-width:calc(var(--u)*6.5);padding:0 calc(var(--u)*.6)!important;font-weight:800;font-size:calc(var(--u)*2.3);color:#fff}
+.st .ck{min-width:calc(var(--u)*11);font-family:var(--num);font-size:calc(var(--u)*4.6);color:#fff;font-variant-numeric:tabular-nums}
+.st .ck .clk{font-size:calc(var(--u)*4.6);line-height:1;color:#fff}
+.st .sh{min-width:calc(var(--u)*6);font-family:var(--num);font-size:calc(var(--u)*4.6);color:var(--led);font-variant-numeric:tabular-nums}
+.st .hit{box-shadow:inset 0 0 calc(var(--u)*2) rgba(255,178,36,.8)}
+.st2{background:#0d2142;border-radius:calc(var(--u)*.6);overflow:hidden;box-shadow:0 calc(var(--u)*.4) calc(var(--u)*1.6) rgba(0,0,0,.5);border-bottom:calc(var(--u)*.2) solid #3f6fb5}
+.st2 .r1{display:flex;align-items:stretch;height:calc(var(--u)*5.8)}
+.st2 .r1>div{display:flex;align-items:center;justify-content:center}
+.st2 .tl{width:calc(var(--u)*13);background:var(--tc);overflow:hidden}
+.st2 .tl img{height:calc(var(--u)*5);max-width:calc(var(--u)*11);object-fit:contain}
+.st2 .tl span{font-weight:900;font-size:calc(var(--u)*2.6)}
+.st2 .sc2{flex:1;font-family:var(--num);font-weight:700;font-size:calc(var(--u)*5);font-variant-numeric:tabular-nums;background:#0a1830}
+.st2 .cm{gap:calc(var(--u)*1.8);padding:0 calc(var(--u)*2.2);background:#122a52}
+.st2 .cm .pr{font-weight:800;font-size:calc(var(--u)*2.4);font-style:italic}
+.st2 .cm .clk{font-size:calc(var(--u)*4.8);line-height:1;color:#fff}
+.st2 .cm .shn{font-family:var(--num);font-size:calc(var(--u)*4.6);line-height:1;background:#e9e3d3;color:#17251a;padding:calc(var(--u)*.2) calc(var(--u)*1.2)}
+.st2 .r2{display:flex;justify-content:space-between;align-items:center;height:calc(var(--u)*2.6);background:#081833;padding:0 calc(var(--u)*1.4);font-size:calc(var(--u)*1.6);font-weight:800;gap:calc(var(--u)*1)}
+.st2 .r2 .nn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st2 .r2 .nn.r{text-align:right}
+.st2 .r2 .mm{display:flex;gap:calc(var(--u)*.4);align-items:center;color:#d9c7a3;font-size:calc(var(--u)*1.3);font-style:italic}
+body.noshot .shn{display:none!important}
+/* ---- 開場介紹 ---- */
+#intro{position:fixed;inset:0;z-index:8;pointer-events:none;container-type:size;display:none;align-items:center;justify-content:center;font-family:var(--ui);color:#fff;--iu:calc(.92cqw)}
+#intro.on{display:flex}
+#intro *{box-sizing:border-box}
+.in-ban{position:relative;width:calc(var(--iu)*100);height:calc(var(--iu)*33.3);display:flex;justify-content:center;filter:drop-shadow(0 calc(var(--iu)*1) calc(var(--iu)*2.4) rgba(0,0,0,.55))}
+.in-wing{position:absolute;top:0;bottom:0;width:calc(var(--iu)*34);display:flex;align-items:center;justify-content:center;overflow:hidden;background:linear-gradient(160deg,color-mix(in srgb,var(--tc) 85%,#fff 15%),var(--tc) 55%,color-mix(in srgb,var(--tc) 40%,#000))}
+.in-wing.L{left:0;border-radius:calc(var(--iu)*1.4) 0 0 calc(var(--iu)*1.4);clip-path:polygon(0 0,100% 0,82% 100%,0 100%)}
+.in-wing.R{right:0;border-radius:0 calc(var(--iu)*1.4) calc(var(--iu)*1.4) 0;clip-path:polygon(18% 0,100% 0,100% 100%,0 100%)}
+.in-wing::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.28) 50%,transparent 65%);transform:translateX(-130%);animation:inShine 1.4s .9s ease-out forwards}
+.in-wing.L .in-wname{padding:0 calc(var(--iu)*9) 0 calc(var(--iu)*2)}.in-wing.R .in-wname{padding:0 calc(var(--iu)*2) 0 calc(var(--iu)*9)}
+.in-wname{font-weight:900;letter-spacing:.04em;text-align:center;line-height:1.05;text-shadow:0 calc(var(--iu)*.3) calc(var(--iu)*1) rgba(0,0,0,.45);padding:0 calc(var(--iu)*3);word-break:break-all}
+.in-c{position:relative;width:calc(var(--iu)*48);height:100%;background:linear-gradient(180deg,#10284e,#0a1630 70%,#071022);clip-path:polygon(4% 0,96% 0,100% 100%,0 100%);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(var(--iu)*1.2) calc(var(--iu)*6) calc(var(--iu)*1.4);z-index:2;border-bottom:calc(var(--iu)*.35) solid rgba(122,169,236,.7)}
+.in-t{font-size:calc(var(--iu)*3.6);font-weight:800;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
+.in-lb{width:100%;display:flex;justify-content:space-between;font-size:calc(var(--iu)*2.1);font-weight:800;color:#c6cddb;letter-spacing:.06em}
+.in-m{width:100%;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:calc(var(--iu)*1)}
+.in-n{font-size:calc(var(--iu)*3.5);font-weight:800;line-height:1.12;overflow-wrap:anywhere}
+.in-n.r{text-align:right}
+.in-en{font-size:calc(var(--iu)*1.45);font-weight:800;color:#d9c18a;letter-spacing:.03em;line-height:1.15;margin-top:calc(var(--iu)*.4)}
+.in-vs{font-size:calc(var(--iu)*4.2);font-weight:300;font-style:italic;color:#9fb2d4;padding:0 calc(var(--iu)*1.2)}
+.in-g{font-size:calc(var(--iu)*2.4);font-weight:800;color:#c6cddb;letter-spacing:.05em}
+.in-bar{width:100%;display:flex;justify-content:space-between;align-items:center;gap:calc(var(--iu)*1);background:linear-gradient(90deg,rgba(122,169,236,.3),rgba(0,0,0,.2) 25%,rgba(0,0,0,.2) 75%,rgba(122,169,236,.3));padding:calc(var(--iu)*.5) calc(var(--iu)*1.6);font-size:calc(var(--iu)*2.3);font-weight:600;white-space:nowrap}
+.in-lg{font-size:calc(var(--iu)*2.6);font-weight:900;font-style:italic;letter-spacing:.04em;line-height:1;text-align:center}
+.in-lg small{display:block;font-size:calc(var(--iu)*1.3);font-weight:600;font-style:italic;color:#9fb2d4;margin-top:calc(var(--iu)*.3)}
+.in-up{opacity:0;transform:translateY(calc(var(--iu)*2));animation:inUp .6s var(--d,.6s) cubic-bezier(.2,.8,.2,1) forwards}
+.in-vs.in-up{animation-name:inPop}
+@keyframes inUp{to{opacity:1;transform:none}}
+@keyframes inPop{0%{opacity:0;transform:scale(.3)}70%{opacity:1;transform:scale(1.25)}100%{opacity:1;transform:none}}
+@keyframes inShine{to{transform:translateX(130%)}}
+@keyframes inWL{from{transform:translateX(-110%)}to{transform:none}}
+@keyframes inWR{from{transform:translateX(110%)}to{transform:none}}
+@keyframes inC{from{opacity:0;transform:scaleY(.2) scaleX(.85)}to{opacity:1;transform:none}}
+#intro.go .in-wing.L{animation:inWL .75s cubic-bezier(.2,.8,.2,1) both}
+#intro.go .in-wing.R{animation:inWR .75s cubic-bezier(.2,.8,.2,1) both}
+#intro.go .in-c{animation:inC .6s .25s cubic-bezier(.2,.8,.2,1) both}
+#intro.out .in-ban{animation:inOut .55s ease-in forwards}
+@keyframes inOut{to{opacity:0;transform:translateY(calc(var(--iu)*-4)) scale(.94)}}
+#intro.static .in-up,#intro.static .in-wing,#intro.static .in-c,#intro.static .in-wing::after{animation:none!important;opacity:1;transform:none}
+#intro.static .in-wing::after{display:none}
+#modeBtn{position:fixed;top:10px;left:10px;z-index:21;display:none;background:rgba(10,10,14,.88);color:var(--led);border:1px solid #6e4c12;border-radius:8px;padding:8px 12px;font:700 13px var(--ui);cursor:pointer}
+body.preview.show #modeBtn{display:block}
+body.preview{cursor:none}
+body.preview.show{cursor:auto}
+body.preview #panel{transform:translateX(105%)}
+body.preview #openBtn{display:none!important}
+@media (max-width:700px){body.preview #panel{transform:translateY(105%)}}
+body.syncview #panel details:not(.keep),body.syncview #panel .ph .sy-hide{display:none!important}
+body.noshot .shotbox,body.noshot .bc-shot,body.noshot .shot,body.noshot .noshot-h{display:none!important}
+.shot{font-family:var(--num);font-size:calc(var(--u)*3.6);line-height:1;font-weight:600;background:var(--led);color:#17120d;border-radius:calc(var(--u)*.4);padding:calc(var(--u)*.1) calc(var(--u)*.8);min-width:calc(var(--u)*4.6);text-align:center;font-variant-numeric:tabular-nums}
+.plus{position:absolute;top:calc(var(--u)*-3.6);right:calc(var(--u)*1.6);font-family:var(--num);font-size:calc(var(--u)*5);line-height:1;font-weight:600;color:var(--led);text-shadow:0 0 calc(var(--u)*1) rgba(0,0,0,.85);animation:flo 1.1s ease-out forwards}
+.side.r .plus{right:auto;left:calc(var(--u)*1.6)}
+.sub{display:grid;grid-template-columns:1fr auto 1fr;gap:calc(var(--u)*1);align-items:center;font-size:calc(var(--u)*1.5)}
+.sub.one{display:flex;justify-content:center}
+.sub .r{display:flex;justify-content:flex-end}
+.det{display:flex;gap:calc(var(--u)*1.2);align-items:center;background:rgba(10,10,14,.9);padding:calc(var(--u)*.5) calc(var(--u)*1.2);border-radius:calc(var(--u)*.6);white-space:nowrap}
+.det b,.cf b{font-family:var(--num);font-size:1.4em;font-weight:600}
+.to{display:inline-flex;gap:calc(var(--u)*.35);align-items:center}
+.to.lab::before{content:"暫停";margin-right:calc(var(--u)*.4)}
+.bp{display:inline-block;width:calc(var(--u)*.9);height:calc(var(--u)*.9);border:calc(var(--u)*.15) solid #6a655d;border-radius:calc(var(--u)*.2)}
+.bp.on{background:var(--led);border-color:var(--led)}
+.flag{font-style:normal;font-size:.85em;font-weight:700;padding:0 calc(var(--u)*.7);border-radius:999px}
+.flag.w{background:#ffd27a;color:#3a2800}.flag.b{background:#ff6a45;color:#17120d}
+.note{display:inline-block;background:#ff6a45;color:#17120d;font-weight:700;padding:calc(var(--u)*.4) calc(var(--u)*1.4);border-radius:calc(var(--u)*.6);white-space:nowrap;font-size:calc(var(--u)*1.6)}
+.note.n{background:rgba(10,10,14,.9);color:#d9c7a3}
+.note b{font-family:var(--num);font-size:1.3em}
+/* timeout banner */
+.ban{align-self:center;display:flex;align-items:center;justify-content:center;gap:calc(var(--u)*1.6);max-width:100%;background:rgba(10,10,14,.97);border:calc(var(--u)*.25) solid var(--tc);border-radius:calc(var(--u)*1.2);padding:calc(var(--u)*1) calc(var(--u)*2.6);animation:pulse 1.6s ease-in-out infinite}
+.ban .chip{min-height:calc(var(--u)*4);width:calc(var(--u)*1)}
+.bl{font-size:calc(var(--u)*3);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.bt{font-family:var(--num);font-size:calc(var(--u)*6.4);line-height:.85;font-weight:600;color:var(--led);font-variant-numeric:tabular-nums}
+.ban.over{animation:none;border-color:#ff6a45}.ban.over .bt{color:#ff6a45}
+.cw .ban,.full .ban{align-self:stretch}
+.bleft{font-size:calc(var(--u)*1.8);color:#d9c7a3;white-space:nowrap}
+.fin{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*1.6);padding:calc(var(--u)*3)}
+.finb{background:rgba(10,10,14,.96);border-radius:calc(var(--u)*2);padding:calc(var(--u)*2.4) calc(var(--u)*3.2);display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*1.4);max-width:96cqw}
+.fint{font-size:calc(var(--u)*3.4);font-weight:700;color:var(--led);letter-spacing:.1em}
+.fintb{border-collapse:collapse;font-variant-numeric:tabular-nums}
+.fintb th{font-size:calc(var(--u)*1.7);color:#d9c7a3;font-weight:700;padding:calc(var(--u)*.5) calc(var(--u)*1.6);text-align:center;white-space:nowrap}
+.fintb td{font-family:var(--num);font-size:calc(var(--u)*5);line-height:1;padding:calc(var(--u)*.7) calc(var(--u)*1.6);text-align:center;border-top:1px solid #33313a;color:#fff}
+.fintb td.n{font-family:var(--ui);font-size:calc(var(--u)*2.6);font-weight:700;text-align:left;white-space:nowrap;max-width:calc(var(--u)*26);overflow:hidden;text-overflow:ellipsis}
+.fintb td.tot{font-size:calc(var(--u)*7)}
+.fintb tr.win td{color:var(--led)}
+.fins{font-size:calc(var(--u)*1.9);color:#d9c7a3}
+#toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:#ece9e3;color:#14161a;padding:8px 14px;border-radius:8px;font-weight:700;z-index:30;max-width:90%;text-align:center}
+@keyframes pulse{0%,100%{box-shadow:0 0 calc(var(--u)*1) color-mix(in srgb,var(--tc) 40%,transparent)}50%{box-shadow:0 0 calc(var(--u)*3) color-mix(in srgb,var(--tc) 85%,transparent)}}
+.hit{animation:fl 1s ease-out}
+.bump{animation:pop .55s cubic-bezier(.2,.9,.3,1.4)}
+@keyframes pop{0%{transform:scale(1)}35%{transform:scale(1.22)}100%{transform:scale(1)}}
+@keyframes fl{0%{background:color-mix(in srgb,var(--tc) 70%,transparent)}100%{background:transparent}}
+@keyframes flo{0%{opacity:0;transform:translateY(calc(var(--u)*1)) scale(.7)}20%{opacity:1;transform:none}100%{opacity:0;transform:translateY(calc(var(--u)*-3))}}
+.cw{position:absolute;display:flex;flex-direction:column;gap:calc(var(--u)*.6);align-items:flex-start}
+.cw.top{top:calc(var(--u)*2.5)}.cw.bottom{bottom:calc(var(--u)*2.5)}.cw.left{left:calc(var(--u)*2.5)}.cw.right{right:calc(var(--u)*2.5);align-items:flex-end}
+.corner{display:flex;align-items:stretch;background:rgba(10,10,14,.94);border-radius:calc(var(--u)*.9);box-shadow:0 calc(var(--u)*.4) calc(var(--u)*1.6) rgba(0,0,0,.5)}
+.crows{display:flex;flex-direction:column;border-right:1px solid #33313a}
+.crow{position:relative;display:flex;align-items:center;gap:calc(var(--u)*.9);padding:calc(var(--u)*.6) calc(var(--u)*1.2);min-width:calc(var(--u)*19);border-radius:calc(var(--u)*.9) 0 0 0}
+.crow+.crow{border-radius:0 0 0 calc(var(--u)*.9)}
+.crow .chip{min-height:calc(var(--u)*2.4);width:calc(var(--u)*.7)}
+.crow .nm{font-size:calc(var(--u)*1.9)}
+.crow .sc{font-size:calc(var(--u)*4);min-width:calc(var(--u)*4.4)}
+.crow .plus{top:calc(var(--u)*-2.4);right:calc(var(--u)*.8);font-size:calc(var(--u)*3.4)}
+.cf{font-size:calc(var(--u)*1.3);color:#d9c7a3;display:inline-flex;align-items:center;gap:calc(var(--u)*.4);white-space:nowrap}
+.cside{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*.3);padding:calc(var(--u)*.6) calc(var(--u)*1.5);min-width:calc(var(--u)*9)}
+.cside .clk{font-size:calc(var(--u)*4)}.cside .shot{font-size:calc(var(--u)*2.4);min-width:calc(var(--u)*3.4)}
+.full{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:calc(var(--u)*1.6);padding:calc(var(--u)*3)}
+.ftag{font-size:calc(var(--u)*2.2);font-weight:700;text-shadow:0 0 calc(var(--u)*.6) rgba(0,0,0,.8)}
+.fgrid{display:grid;grid-template-columns:1fr auto 1fr;gap:calc(var(--u)*3);align-items:center;width:94cqw;background:rgba(10,10,14,.94);border-radius:calc(var(--u)*2);padding:calc(var(--u)*2.5) calc(var(--u)*3)}
+.ft{position:relative;display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*.8);min-width:0;border-radius:calc(var(--u)*1.4);padding:calc(var(--u)*.8)}
+.fname{display:flex;align-items:center;gap:calc(var(--u)*1.2);font-size:calc(var(--u)*3.2);font-weight:700;max-width:100%;min-width:0}
+.fname span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.fname .chip{min-height:calc(var(--u)*3.2);width:calc(var(--u)*1.2)}
+.fscw{position:relative}
+.fsc{display:block;font-family:var(--num);font-size:calc(var(--u)*19);line-height:.85;font-weight:600;font-variant-numeric:tabular-nums}
+.fscw .plus{top:calc(var(--u)*-1);right:calc(var(--u)*-6);font-size:calc(var(--u)*8)}
+.fmid{display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*1)}
+.fmid .per{font-size:calc(var(--u)*2.4)}.fmid .clk{font-size:calc(var(--u)*11)}.fmid .shot{font-size:calc(var(--u)*6);min-width:calc(var(--u)*8)}
+.ft .det{font-size:calc(var(--u)*1.8)}
+.fq{font-size:calc(var(--u)*1.8);background:rgba(10,10,14,.9);padding:calc(var(--u)*.5) calc(var(--u)*1.6);border-radius:calc(var(--u)*.8);font-variant-numeric:tabular-nums}
+/* ---- panel ---- */
+#panel{position:fixed;top:0;right:0;bottom:0;width:min(370px,100vw);background:var(--panel);border-left:1px solid var(--line);overflow:auto;z-index:20;padding:10px 12px 40px;transition:transform .2s}
+body.clean #panel{transform:translateX(105%)}
+#openBtn{position:fixed;top:10px;right:10px;z-index:21;display:none;background:rgba(10,10,14,.85);color:var(--led);border:1px solid #6e4c12;border-radius:8px;padding:8px 12px;font:700 13px var(--ui);cursor:pointer}
+body.clean.show #openBtn{display:block}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.ph b{font-size:16px}
+details{border-top:1px solid var(--line);padding:6px 0}
+summary{cursor:pointer;font-weight:700;padding:6px 0;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"▸ ";color:var(--mut)}
+details[open] summary::before{content:"▾ "}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.row>*{min-width:0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tp{border:1px solid var(--line);border-radius:8px;padding:8px}
+.big{font-family:var(--num);font-size:42px;line-height:1;text-align:center;font-variant-numeric:tabular-nums}
+.note2{color:var(--mut);font-size:12px;margin:4px 0}
+.lbl{font-size:12px;color:var(--mut);font-weight:700;margin-top:8px}
+button,select,input{font:inherit;color:inherit}
+.b{min-height:40px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:#272b32;cursor:pointer;font-weight:600;flex:1}
+.b:hover{background:#31363f}
+.b.pri{background:var(--acc);color:#10151d;border-color:transparent}
+.b.good{background:#1d3326;color:#6fcf8a;border-color:transparent}
+.b.bad{background:#40201d;color:#ff8e84;border-color:transparent}
+.b.on{background:var(--acc);color:#10151d;border-color:transparent}
+.sm{min-height:32px;flex:none}
+input[type=text],input:not([type]),input[type=number],select{color:var(--fg);font:inherit;min-width:0;width:100%;min-height:36px;background:#14161a;border:1px solid var(--line);border-radius:8px;padding:4px 8px}
+input[type=color]{width:44px;min-height:36px;padding:2px;background:#14161a;border:1px solid var(--line);border-radius:8px;flex:none}
+input[type=checkbox]{width:18px;height:18px}
+.chk{display:flex;gap:8px;align-items:center;margin:6px 0}
+.kbd{font-size:12px;color:var(--mut);line-height:1.7}
+.kbd kbd{background:#272b32;border:1px solid var(--line);border-radius:4px;padding:0 5px}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (max-width:700px){#panel{top:auto;width:100%;height:58vh;border-left:0;border-top:1px solid var(--line)}body.clean #panel{transform:translateY(105%)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="intro" aria-hidden="true"></div>
+<div id="stage"></div>
+<button id="modeBtn" onclick="setMode('ctrl')">回到控制模式（Esc）</button>
+<button id="openBtn" onclick="setClean(false)">顯示控制面板（H）</button>
+<aside id="panel" aria-label="控制面板"></aside>
+<div id="toast" hidden></div>
+
+<script>
+'use strict';
+var KEY='bb-camera-v1';
+var PER=['第1節','第2節','第3節','第4節'];
+var BGS={green:'#00b140',blue:'#0047bb',black:'#000000'};
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function pad(n){return String(n).padStart(2,'0')}
+function sum(a){return a.reduce(function(x,y){return x+y},0)}
+function fmt(s){s=Math.max(0,s);if(s<60)return (Math.floor(s*10)/10).toFixed(1);var c=Math.ceil(s);return pad(Math.floor(c/60))+':'+pad(c%60)}
+function fmtMin(s){s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+pad(s%60)}
+
+function mkTeam(n,c){return {n:n,c:c,s:0,q:[0,0,0,0,0],f:[0,0,0,0,0],t:[0,0,0,0,0]}}
+function mkIntro(){return {on:true,title:"TODAY'S MATCH",l:'',r:'',en0:'',en1:'',game:'',date:'',venue:'',league:'',season:''}}
+function fresh(){return {name:'',teams:[mkTeam('主隊','#c8382c'),mkTeam('客隊','#2a62c9')],per:0,otN:0,qlen:10,otlen:5,toH1:2,toH2:3,toOT:1,ended:false,autoEnd:true,clock:600,shot:24,run:false,flag:'',aux:{label:'',sec:0,on:false},arrow:-1,poss:-1,autoPoss:true,
+  bc:{layout:'bar',pos:'bottom',side:'left',size:2,detail:true,bg:'green'},mirror:false,sound:true,intro:mkIntro(),logos:{a:'',b:'',lg:''},hideBoard:false}}
+function load(){try{var o=JSON.parse(localStorage.getItem(KEY));if(o&&o.teams&&o.teams.length===2){o.run=false;o.aux.on=false;o.intro=Object.assign(mkIntro(),o.intro||{});o.intro.on=true;o.logos=Object.assign({a:'',b:'',lg:''},o.logos||{});return o}}catch(e){}return null}
+var S=load()||fresh();
+var saveT=0;
+function save(){clearTimeout(saveT);saveT=setTimeout(function(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},400);syncPush()}
+
+/* ===== 跨裝置聯動：房間代碼，經 ntfy.sh 公開訊息轉送 ===== */
+var SKEY='bb-camera-sync',SBASE=(function(){try{return localStorage.getItem('bb-relay')||'https://ntfy.sh'}catch(e){return 'https://ntfy.sh'}})();
+var SY={role:'off',code:''},syES=null,syT=0,syLast=0,syStat='',syCid=Math.random().toString(36).slice(2,10);
+try{var _s=JSON.parse(localStorage.getItem(SKEY));if(_s&&_s.code&&/^(ctrl|view)$/.test(_s.role))SY=_s}catch(e){}
+function syOK(c){return /^[A-Za-z0-9]{6,16}$/.test(c)}
+function syGen(){var a='ABCDEFGHJKMNPQRSTUVWXYZ23456789',r='';for(var i=0;i<8;i++)r+=a[Math.floor(Math.random()*a.length)];return r}
+function sySave(){try{localStorage.setItem(SKEY,JSON.stringify(SY))}catch(e){}}
+function syTopic(){return 'bbcam/'+SY.code.toLowerCase()}
+/* 同時連到多個公開 MQTT（WebSocket）伺服器，任一可用即可；兩台裝置只要有一個共同的就能同步 */
+var BROKERS=(function(){try{var r=localStorage.getItem('bb-relay');if(r)return r.split(',')}catch(e){}return ['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/']})();
+var syConns=[],syGen_=0,syCnt=0,syOKn=0,seenAt={};
+function sySet(m){syStat=m;var e=$('syStat');if(e)e.textContent=m}
+function syStatus(){
+  if(SY.role==='off'||!syOK(SY.code)){sySet('未連線');return}
+  var r=SY.role==='ctrl'?'操控端':'顯示端';
+  var det=syConns.map(function(c){return (c.kind==='ntfy'?'ntfy':c.url.replace(/^wss?:\/\//,'').split(/[:\/]/)[0].replace(/^(broker|test)\./,'').split('.')[0])+(c.ok?'✓':'✗')}).join(' ');
+  sySet(syOKn>0?('已連線（'+syOKn+'/'+syConns.length+'）・'+r+'・房間 '+SY.code+(SY.role==='view'&&!syLast?'・等待操控端…':'')+'　['+det+']'):'連線中…['+det+']　若全部都是 ✗，代表這個網路擋住了連線，請改用手機熱點或換 Wi‑Fi 試試');
+}
+function u8(str){return new TextEncoder().encode(str)}
+function mqLen(n){var o=[];do{var d=n%128;n=Math.floor(n/128);if(n>0)d|=128;o.push(d)}while(n>0);return o}
+function mqStr(str){var b=u8(str);return [b.length>>8,b.length&255].concat(Array.from(b))}
+function mqPkt(h,body){return new Uint8Array([h].concat(mqLen(body.length),body))}
+function syOpen(url,gen){
+  var c={url:url,ws:null,ok:false,buf:[],ping:0,retry:0,dead:false};syConns.push(c);
+  function go(){
+    if(c.dead||gen!==syGen_)return;
+    var w;try{w=new WebSocket(url,'mqtt')}catch(e){c.retry=setTimeout(go,8000);return}
+    w.binaryType='arraybuffer';c.ws=w;c.buf=[];
+    w.onopen=function(){
+      var id='bbc'+syCid+Math.random().toString(36).slice(2,6);
+      w.send(mqPkt(0x10,[0,4,77,81,84,84,4,2,0,30].concat(mqStr(id))));
+    };
+    w.onmessage=function(ev){
+      c.buf=c.buf.concat(Array.from(new Uint8Array(ev.data)));
+      while(c.buf.length>=2){
+        var i=1,len=0,m=1,x;
+        do{if(i>=c.buf.length)return;x=c.buf[i++];len+=(x&127)*m;m*=128}while(x&128);
+        if(c.buf.length<i+len)return;
+        var h=c.buf[0],body=c.buf.slice(i,i+len);c.buf=c.buf.slice(i+len);
+        var t=h>>4;
+        if(t===2){
+          if(body[1]!==0){try{w.close()}catch(e){}return}
+          w.send(mqPkt(0x82,[0,1].concat(mqStr(syTopic()),[0],mqStr(syTopic()+'/+'),[0])));
+          c.ok=true;syOKn=syConns.filter(function(k){return k.ok}).length;syStatus();
+          clearInterval(c.ping);c.ping=setInterval(function(){try{w.send(new Uint8Array([0xC0,0]))}catch(e){}},20000);
+          if(SY.role==='ctrl'){syPushNow();syLogos()}else syPost({t:'h'});
+        }else if(t===3){
+          var tl=(body[0]<<8)|body[1],off=2+tl;if(h&6)off+=2;
+          var txt;try{txt=new TextDecoder().decode(new Uint8Array(body.slice(off)))}catch(e){continue}
+          syRecv(txt);
+        }
+      }
+    };
+    w.onclose=w.onerror=function(){
+      if(c.ws!==w)return;c.ws=null;c.ok=false;clearInterval(c.ping);
+      syOKn=syConns.filter(function(k){return k.ok}).length;syStatus();
+      if(!c.dead&&gen===syGen_){clearTimeout(c.retry);c.retry=setTimeout(go,5000)}
+    };
+  }
+  go();
+}
+/* ntfy.sh 備援：走 443 (https/wss)，很多會擋特殊埠的網路也能通；只同步比分狀態（不含 Logo） */
+var NTFY=(function(){try{return localStorage.getItem('bb-ntfy')||'https://ntfy.sh'}catch(e){return 'https://ntfy.sh'}})();
+function syNtfyOpen(gen){
+  var c={kind:'ntfy',url:NTFY,ok:false,dead:false,ws:null,retry:0,poll:0,pend:null,pt:0,lastPost:0,lastId:'',fails:0};syConns.push(c);
+  var tp=syTopic().replace('/','-');
+  function ok(v){if(c.ok!==v){c.ok=v;syOKn=syConns.filter(function(k){return k.ok}).length;syStatus()}}
+  function handle(m){if(!m||m.event!=='message'||!m.message)return;if(m.id)c.lastId=m.id;syRecv(m.message)}
+  function pollOnce(since){
+    return fetch(NTFY+'/'+tp+'/json?poll=1&since='+encodeURIComponent(since)).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(t){
+      ok(true);var lines=t.split('\n').filter(Boolean),last=null;
+      lines.forEach(function(l){try{var m=JSON.parse(l);if(m.event==='message'){var d=JSON.parse(m.message);if(d&&d.t==='s')last=m;if(m.id)c.lastId=m.id}}catch(e){}});
+      return last;
+    });
+  }
+  function startPoll(){
+    if(c.poll||c.dead||gen!==syGen_)return;
+    c.poll=setInterval(function(){
+      if(c.dead||gen!==syGen_||SY.role!=='view')return;
+      pollOnce(c.lastId||'30s').then(function(last){if(last)handle(last)}).catch(function(){ok(false)});
+    },3000);
+  }
+  function go(){
+    if(c.dead||gen!==syGen_)return;
+    // 先抓最近一筆狀態（晚加入也能立刻看到）
+    if(SY.role==='view')pollOnce('12h').then(function(last){if(last)handle(last)}).catch(function(){});
+    var w;
+    try{w=new WebSocket(NTFY.replace(/^http/,'ws')+'/'+tp+'/ws')}catch(e){c.fails++;startPoll();return}
+    c.ws=w;var opened=false;
+    w.onopen=function(){opened=true;c.fails=0;ok(true);if(SY.role==='ctrl')syPushNow();else syPost({t:'h'})};
+    w.onmessage=function(ev){try{handle(JSON.parse(ev.data))}catch(e){}};
+    w.onclose=w.onerror=function(){
+      if(c.ws!==w)return;c.ws=null;
+      if(!opened){c.fails++;if(c.fails>=2)startPoll()}else ok(false);
+      if(!opened&&!c.poll)ok(false);
+      if(!c.dead&&gen===syGen_){clearTimeout(c.retry);c.retry=setTimeout(go,6000)}
+    };
+  }
+  go();
+}
+function syNtfyPost(c,o){
+  if(o.t==='g')return;
+  c.pend=o;
+  if(c.pt)return;
+  var wait=Math.max(0,2500-(Date.now()-c.lastPost));
+  c.pt=setTimeout(function(){
+    c.pt=0;var p=c.pend;c.pend=null;if(!p||c.dead)return;c.lastPost=Date.now();
+    try{fetch(NTFY+'/'+syTopic().replace('/','-'),{method:'POST',body:JSON.stringify(p)}).then(function(r){if(r.ok&&!c.ok){c.ok=true;syOKn=syConns.filter(function(k){return k.ok}).length;syStatus()}},function(){})}catch(e){}
+  },wait);
+}
+function syPost(o,retain,topic){
+  if(!syOK(SY.code))return;
+  o.id=syCid;o.at=Date.now();
+  var body=u8(JSON.stringify(o)),tb=mqStr(topic||syTopic());
+  var pkt=mqPkt(0x30|(retain?1:0),tb.concat(Array.from(body)));
+  syConns.forEach(function(c){if(c.kind==='ntfy'){if(!topic)syNtfyPost(c,o);return}if(c.ok&&c.ws&&c.ws.readyState===1){try{c.ws.send(pkt)}catch(e){}}});
+}
+function syState(){var o=JSON.parse(JSON.stringify(S));delete o.mirror;delete o.sound;delete o.logos;return o}
+function syPushNow(){if(SY.role!=='ctrl')return;syPost({t:'s',s:syState()},true)}
+function syncPush(){if(SY.role!=='ctrl')return;clearTimeout(syT);syT=setTimeout(syPushNow,120)}
+function syApply(o){
+  var m=S.mirror,sd=S.sound,lgs=S.logos;S=o;S.mirror=m;S.sound=sd;S.logos=lgs||{a:'',b:'',lg:''};
+  if(!S.aux)S.aux={label:'',sec:0,on:false};
+  last=performance.now();render();updPanel();
+}
+function syRecv(txt){
+  var d;try{d=JSON.parse(txt)}catch(e){return}
+  if(!d||d.id===syCid)return;
+  if(d.t==='h'&&SY.role==='ctrl'){syPushNow();syLogos();return}
+  if(d.t==='g'&&SY.role==='view'&&LK.indexOf(d.k)>=0&&typeof d.v==='string'&&d.v.length<120000){S.logos[d.k]=d.v;render();save();return}
+  if(d.t==='s'&&SY.role==='view'&&d.at>=syLast&&d.s&&d.s.teams&&d.s.teams.length===2){syLast=d.at;syApply(d.s);syStatus()}
+}
+function syDisconnect(){syGen_++;syConns.forEach(function(c){c.dead=true;clearTimeout(c.retry);clearInterval(c.ping);clearInterval(c.poll);clearTimeout(c.pt);try{c.ws&&c.ws.close()}catch(e){}});syConns=[];syOKn=0}
+function syConnect(){
+  syDisconnect();syLast=0;
+  document.body.classList.toggle('syncview',SY.role==='view');
+  if(SY.role==='off'||!syOK(SY.code)){syStatus();return}
+  var g=syGen_;BROKERS.forEach(function(u){syOpen(u,g)});syNtfyOpen(g);syStatus();
+}
+function syHostOK(){return /^https?:$/.test(location.protocol)&&!/(^|\.)(claude\.(ai|com)|claudeusercontent\.com|anthropic\.com)$/i.test(location.hostname)&&location.hostname!=='localhost'&&location.hostname!=='127.0.0.1'}
+function syBase(){var e=$('syBase'),v=e?(e.value||'').trim():'';if(v){if(!/^https?:\/\//i.test(v))v='https://'+v;try{localStorage.setItem('bb-base',v)}catch(_){}return v.split('#')[0]}return syHostOK()?location.href.split('#')[0]:''}
+function syLinks(){
+  var ce=$('syCode'),cv=ce?(ce.value||'').trim().toUpperCase():'';
+  if(syOK(cv))SY.code=cv;else if(!syOK(SY.code))SY.code=syGen();
+  sySave();if(ce)ce.value=SY.code;
+  $('syLinks').hidden=false;
+  var be=$('syBase');if(be&&!be.value){var sv='';try{sv=localStorage.getItem('bb-base')||''}catch(_){}be.value=sv}
+  var base=syBase(),bm=$('syBaseMsg');
+  if(!base){$('syL1').value='';$('syL2').value='';if(bm)bm.textContent='這個頁面的網址沒辦法分享給別台裝置（例如在 Claude 裡或本機檔案開啟）。請在上方填入你放在網路上的網址（例如 GitHub Pages），再按一次「產生連結」。';return}
+  if(bm)bm.textContent=syHostOK()||(be&&be.value)?'':'';
+  $('syL1').value=base+'#room='+SY.code+'&role=view';
+  $('syL2').value=base+'#room='+SY.code+'&role=ctrl';
+  if(navigator.share)$('syShare').hidden=false;
+  if(SY.role==='off')note('連結已產生。這台請按「操控端」，另一台開「顯示端連結」。');
+}
+function syCopy(id){
+  var e=$(id);if(!e)return;e.focus();e.select();
+  var done=function(){note('已複製連結')};
+  try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(e.value).then(done,function(){try{document.execCommand('copy');done()}catch(_){note('請長按連結手動複製')}});return}}catch(_){}
+  try{document.execCommand('copy');done()}catch(_){note('請長按連結手動複製')}
+}
+function syShare(){try{navigator.share({title:'籃球轉播記分',text:'開啟連結即可連線（顯示端）',url:$('syL1').value})}catch(e){}}
+(function(){
+  var m=/[#&]room=([A-Za-z0-9]{6,16})/.exec(location.hash||''),r=/[#&]role=(view|ctrl)/.exec(location.hash||'');
+  if(m){SY.code=m[1].toUpperCase();SY.role=r&&r[1]==='ctrl'?'ctrl':'view';sySave()}
+})();
+
+function syRole(r){
+  if(r!=='off'&&!syOK(SY.code)){SY.code=syGen()}
+  SY.role=r;sySave();syConnect();
+  var c=$('syCode');if(c)c.value=SY.code;
+  if(r==='ctrl'){syPushNow();syLogos()}
+  updPanel();
+}
+setInterval(function(){if(SY.role==='ctrl'&&S.run)syPushNow()},3000);
+var hist=[],shown=[S.teams[0].s,S.teams[1].s],deltas=[0,0];
+
+/* ---------- sound ---------- */
+var ac=null;
+function ctx(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();return ac}catch(e){return null}}
+function tone(f,t0,d,type,vol){var c=ctx();if(!c)return;var o=c.createOscillator(),g=c.createGain(),t=c.currentTime+t0;o.type=type||'sine';o.frequency.value=f;o.connect(g);g.connect(c.destination);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol||.2,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.start(t);o.stop(t+d+.05)}
+var sfx={
+  score:function(p){if(!S.sound)return;if(p>=3){[523,659,784,1047].forEach(function(f,i){tone(f,i*.09,.28,'triangle',.25)})}else if(p===2){tone(659,0,.16,'triangle',.25);tone(880,.11,.28,'triangle',.25)}else tone(784,0,.2,'triangle',.22)},
+  foul:function(){if(!S.sound)return;tone(170,0,.22,'square',.12);tone(130,.12,.25,'square',.12)},
+  whistle:function(){if(!S.sound)return;tone(1900,0,.2,'sine',.15);tone(1900,.28,.2,'sine',.15);tone(1700,.56,.35,'sine',.15)},
+  horn:function(){if(!S.sound)return;tone(330,0,.5,'sawtooth',.14)},
+  buzz:function(){if(!S.sound)return;tone(220,0,1.3,'sawtooth',.18);tone(233,0,1.3,'sawtooth',.14)}
+};
+
+/* ---------- logic ---------- */
+function perLabel(){return S.per<4?PER[S.per]:(S.otN>1?'延長賽'+S.otN:'延長賽')}
+function lim(k,d){return S[k]==null?d:S[k]}
+function toInfo(t){var p=S.per;if(p<=1)return {a:lim('toH1',2),u:t.t[0]+t.t[1]};if(p<=3)return {a:lim('toH2',3),u:t.t[2]+t.t[3]};return {a:lim('toOT',1),u:t.t[4]}}
+function team(ti){
+  var t=S.teams[ti],o=S.teams[1-ti],f=t.f[S.per],of=o.f[S.per],ts=toInfo(t),i,tos='';
+  for(i=0;i<ts.a;i++)tos+='<i class="bp'+(i<ts.a-ts.u?' on':'')+'"></i>';
+  return {t:t,f:f,warn:f>=4&&f<5,bonus:of>=5,tos:tos,left:ts.a-ts.u,d:deltas[ti]||0};
+}
+function addPts(ti,p){
+  var t=S.teams[ti];if(p<0&&t.s<=0)return;
+  t.s=Math.max(0,t.s+p);t.q[S.per]=Math.max(0,t.q[S.per]+p);
+  hist.push([ti,p,S.per]);if(hist.length>60)hist.shift();
+  if(p>0)sfx.score(p);
+  if(p>=2&&S.autoPoss!==false)setPoss(1-ti,'得分');
+  render();save();
+}
+function undo(){var h=hist.pop();if(!h)return;var t=S.teams[h[0]];t.s=Math.max(0,t.s-h[1]);t.q[h[2]]=Math.max(0,t.q[h[2]]-h[1]);render();save()}
+function adjFoul(ti,d){var t=S.teams[ti];t.f[S.per]=Math.max(0,t.f[S.per]+d);if(d>0)sfx.foul();render();save()}
+function callTO(ti){
+  var t=S.teams[ti],ts=toInfo(t);if(ts.u>=ts.a){note('本階段暫停已用完');return}
+  t.t[S.per]++;S.run=false;S.aux={label:t.n+' 暫停',sec:60,on:true,team:ti,per:S.per,left:ts.a-ts.u-1};sfx.whistle();render();save();
+}
+function officialPause(){S.run=false;S.aux={label:'官方暫停',sec:0,on:false,hold:true,team:-1};render();save()}
+function clearAux(){S.aux={label:'',sec:0,on:false};render();save()}
+function cancelTO(refund){
+  var a=S.aux;if(!a.label)return;
+  if(refund&&a.team>=0&&a.per!=null){var t=S.teams[a.team];t.t[a.per]=Math.max(0,t.t[a.per]-1);note('已取消暫停，退回一次')}
+  S.aux={label:'',sec:0,on:false};render();save();
+}
+function adjTO(ti,d){S.teams[ti].t[S.per]-=d;render();save()}
+function toggleEnd(){S.ended=!S.ended;S.run=false;render();save()}
+function autoEndCheck(){if(S.per>=3&&S.autoEnd!==false&&!S.ended&&S.teams[0].s!==S.teams[1].s){S.ended=true;S.run=false;render();save()}}
+function finalHTML(){
+  var a=S.teams[0],b=S.teams[1],d=a.s-b.s,win=d>0?0:d<0?1:-1;
+  var hasOT=S.per===4||(a.q[4]+b.q[4])>0,cols=hasOT?5:4,i,head='<th></th>';
+  for(i=0;i<cols;i++)head+='<th>'+(i<4?'第'+(i+1)+'節':'延長')+'</th>';
+  head+='<th>總分</th>';
+  function row(t,ti){var c='';for(i=0;i<cols;i++)c+='<td>'+t.q[i]+'</td>';
+    return '<tr'+(ti===win?' class="win"':'')+'><td class="n"><i class="chip" style="--tc:'+esc(t.c)+';display:inline-block;width:calc(var(--u)*.8);height:calc(var(--u)*2.4);min-height:0;vertical-align:middle;margin-right:calc(var(--u)*1)"></i>'+esc(t.n)+'</td>'+c+'<td class="tot">'+t.s+'</td></tr>'}
+  return '<div class="fin">'+(S.name?'<div class="ftag">'+esc(S.name)+'</div>':'')+'<div class="finb"><div class="fint">比賽結束</div><table class="fintb"><thead><tr>'+head+'</tr></thead><tbody>'+row(a,0)+row(b,1)+'</tbody></table><div class="fins">'+(win<0?'雙方平手':esc(S.teams[win].n)+' 以 '+Math.abs(d)+' 分獲勝')+'</div></div></div>';
+}
+function toggleClock(){
+  ctx();
+  if(S.run){S.run=false}
+  else{if(S.clock<=0){note('本節時間已到，請按「下一節」');return}S.aux={label:'',sec:0,on:false};S.flag='';if(S.shot<=0)S.shot=24;S.run=true;if(S.intro)S.intro.on=false}
+  render();save();
+}
+function stopWith(msg){S.run=false;S.flag=msg;render();save()}
+function nextPeriod(){
+  S.run=false;S.flag='';
+  if(S.per<3){S.per++;S.clock=S.qlen*60}
+  else{S.per=4;S.otN++;S.clock=S.otlen*60;S.teams.forEach(function(t){t.f[4]=0;t.t[4]=0})}
+  S.shot=24;sfx.whistle();render();save();
+}
+function setPer(v){S.per=Math.max(0,Math.min(4,v));if(S.per===4&&S.otN<1)S.otN=1;S.clock=(S.per<4?S.qlen:S.otlen)*60;S.run=false;S.flag='';render();save()}
+function adjClock(d){S.clock=Math.max(0,Math.min((S.per<4?S.qlen:S.otlen)*60,S.clock+d));render();save()}
+function setClock(){var m=parseInt($('cm').value,10)||0,s=parseInt($('cs').value,10)||0;S.clock=Math.max(0,m*60+s);render();save()}
+function setShot(v){S.shot=v;if(S.flag&&S.flag.indexOf('秒違例')>0)S.flag='';render();save()}
+function setPoss(ti,why,force){
+  if(ti<0)return false;
+  if(S.poss===ti&&!force)return false;
+  S.poss=ti;S.shot=24;if(S.flag&&S.flag.indexOf('秒違例')>0)S.flag='';
+  return true;
+}
+function setPossBtn(ti){setPoss(ti,'',true);render();save()}
+function swapPoss(){if(S.poss==null||S.poss<0){note('請先按下哪一隊持球');return}setPoss(1-S.poss,'',true);render();save()}
+function toggleAutoPoss(){S.autoPoss=(S.autoPoss===false);render();save()}
+function setArrow(v){S.arrow=v;render();save()}
+var rArm=0;
+function resetGame(){
+  if(Date.now()-rArm>4000){rArm=Date.now();note('再按一次「開始新比賽」確認');return}
+  var o=S;S=fresh();S.bc=o.bc;S.mirror=o.mirror;S.sound=o.sound;S.name=o.name;S.qlen=o.qlen;S.otlen=o.otlen;S.toH1=o.toH1;S.toH2=o.toH2;S.toOT=o.toOT;S.autoEnd=o.autoEnd;S.shotOn=o.shotOn;S.intro=o.intro;S.intro.on=true;S.logos=o.logos;S.clock=S.qlen*60;
+  S.teams.forEach(function(t,i){t.n=o.teams[i].n;t.c=o.teams[i].c});
+  hist=[];shown=[0,0];render();buildPanel();save();
+}
+
+/* ---------- tick ---------- */
+var last=performance.now();
+setInterval(function(){
+  var n=performance.now(),dt=(n-last)/1000;last=n;
+  if(S.run){
+    var d=Math.min(dt,S.clock);S.clock-=d;if(S.shotOn)S.shot=Math.max(0,S.shot-d);
+    if(S.clock<=0){S.clock=0;sfx.buzz();stopWith('本節時間到');autoEndCheck()}
+    else if(S.shotOn&&S.shot<=0){sfx.horn();stopWith('24秒違例')}
+  }
+  if(S.aux.on){S.aux.sec-=dt;if(S.aux.sec<=0){S.aux.sec=0;S.aux.on=false;S.aux.label+='（時間到）';sfx.whistle();render()}}
+  tickUI();
+},100);
+function tickUI(){
+  var c=fmt(S.clock),sh=Math.ceil(S.shot),a=fmtMin(S.aux.sec);
+  document.querySelectorAll('.js-clock').forEach(function(e){e.textContent=c});
+  document.querySelectorAll('.js-shot').forEach(function(e){e.textContent=sh});
+  document.querySelectorAll('.js-aux').forEach(function(e){e.textContent=a});
+}
+
+/* ---------- overlay ---------- */
+function det(T){return '<div class="det"><span>犯規 <b>'+T.f+'</b></span>'+(T.warn?'<em class="flag w">警告</em>':'')+(T.bonus?'<em class="flag b">加罰</em>':'')+'<span class="to lab">'+T.tos+'</span></div>'}
+function banHTML(){
+  if(!S.aux.label)return '';
+  var tc=(S.aux.team>=0&&S.teams[S.aux.team])?S.teams[S.aux.team].c:'#ffb224';
+  var over=S.aux.label.indexOf('時間到')>-1;
+  return '<div class="ban'+(over?' over':'')+'" style="--tc:'+esc(tc)+'"><i class="chip"></i><span class="bl">'+esc(S.aux.label.replace('（時間到）',''))+'</span>'+(S.aux.team>=0&&S.aux.left!=null?'<span class="bleft">剩 '+Math.max(0,S.aux.left)+' 次</span>':'')+(S.aux.hold?'':(over?'<b class="bt">時間到</b>':'<b class="bt js-aux">'+fmtMin(S.aux.sec)+'</b>'))+'</div>';
+}
+function noteHTML(){
+  if(S.flag)return '<span class="note">'+esc(S.flag)+'</span>';
+  if(S.poss>=0)return '<span class="note n">持球 '+(S.poss===0?'◀ ':'')+esc(S.teams[S.poss].n)+(S.poss===1?' ▶':'')+'</span>';
+  if(S.arrow>=0)return '<span class="note n">球權箭頭 '+(S.arrow===0?'◀ ':'')+esc(S.teams[S.arrow].n)+(S.arrow===1?' ▶':'')+'</span>';
+  return '';
+}
+function lgImg(T){var k=T.t===S.teams[0]?'a':'b',u=S.logos&&S.logos[k];return u?'<img class="tlogo" alt="" src="'+u+'">':''}
+function barHTML(c){
+  var A=team(0),B=team(1),nt=noteHTML();
+  function side(T,r){return '<div class="side'+(r?' r':'')+(T.d>0?' hit':'')+'" style="--tc:'+esc(T.t.c)+'"><i class="chip"></i>'+lgImg(T)+'<span class="nm">'+esc(T.t.n)+'</span><span class="sc'+(T.d>0?' bump':'')+'">'+T.t.s+'</span>'+(T.d>0?'<span class="plus">+'+T.d+'</span>':'')+'</div>'}
+  var sub=c.detail?'<div class="sub"><div>'+det(A)+'</div><div>'+nt+'</div><div class="r">'+det(B)+'</div></div>':(nt?'<div class="sub one">'+nt+'</div>':'');
+  return '<div class="pos '+c.pos+'">'+banHTML()+(S.name?'<div class="tag">'+esc(S.name)+'</div>':'')+'<div class="bar">'+side(A,false)+'<div class="mid"><div class="per">'+esc(perLabel())+'</div><div class="mrow"><b class="clk js-clock">'+fmt(S.clock)+'</b>'+(c.detail?'<span class="shot js-shot">'+Math.ceil(S.shot)+'</span>':'')+'</div></div>'+side(B,true)+'</div>'+sub+'</div>';
+}
+
+function leagueCell(){var lu=S.logos&&S.logos.lg;return lu?'<img alt="" src="'+lu+'">':esc((S.intro&&S.intro.league)||S.name||'')}
+function stripHTML(c){
+  var A=team(0),B=team(1);
+  function tn(T){return '<div class="tn'+(T.d>0?' hit':'')+'" style="--tc:'+esc(T.t.c)+'">'+lgImg(T)+'<span class="tl">'+esc(T.t.n)+'</span></div>'}
+  function to(T){return c.detail?'<div class="to">TO<b>'+T.left+'</b><span class="ff'+(T.bonus?' bn':'')+'">犯'+T.f+'</span></div>':''}
+  function sc(T){return '<div class="scc'+(T.d>0?' bump':'')+'">'+T.t.s+'</div>'}
+  return '<div class="pos stp '+c.pos+'">'+banHTML()+'<div class="st"><div class="lg">'+leagueCell()+'</div>'+tn(A)+to(A)+sc(A)+sc(B)+to(B)+tn(B)
+   +'<div class="pr">'+esc(perLabel())+'</div><div class="ck"><b class="clk js-clock">'+fmt(S.clock)+'</b></div>'+(c.detail?'<div class="sh shn"><span class="js-shot">'+Math.ceil(S.shot)+'</span></div>':'')+'</div>'+noteHTML()+'</div>';
+}
+function strip2HTML(c){
+  var A=team(0),B=team(1);
+  function tl(T){var u=lgImg(T).replace('class="tlogo"','');return '<div class="tl" style="--tc:'+esc(T.t.c)+'">'+(u?u:'<span>'+esc(String(T.t.n).slice(0,2))+'</span>')+'</div>'}
+  function sc(T){return '<div class="sc2'+(T.d>0?' bump':'')+'">'+T.t.s+'</div>'}
+  function pips(T){return c.detail?'<span class="mm">犯'+T.f+(T.bonus?' ・加罰':'')+'　<span class="to lab">'+T.tos+'</span></span>':''}
+  return '<div class="pos stp '+c.pos+'">'+banHTML()+'<div class="st2"><div class="r1">'+tl(A)+sc(A)
+   +'<div class="cm"><span class="pr">'+esc(perLabel())+'</span><b class="clk js-clock">'+fmt(S.clock)+'</b>'+(c.detail?'<span class="shn"><span class="js-shot">'+Math.ceil(S.shot)+'</span></span>':'')+'</div>'
+   +sc(B)+tl(B)+'</div><div class="r2"><span class="nn">'+esc(A.t.n)+'</span>'+pips(A)+'<span class="mm">'+esc(S.name||'')+'</span>'+pips(B)+'<span class="nn r">'+esc(B.t.n)+'</span></div></div>'+noteHTML()+'</div>';
+}
+function cornerHTML(c){
+  var A=team(0),B=team(1),nt=noteHTML();
+  function row(T){return '<div class="crow'+(T.d>0?' hit':'')+'" style="--tc:'+esc(T.t.c)+'"><i class="chip"></i>'+lgImg(T)+'<span class="nm">'+esc(T.t.n)+'</span>'+(c.detail?'<span class="cf">犯<b>'+T.f+'</b>'+(T.bonus?'<em class="flag b">加罰</em>':'')+'</span><span class="to">'+T.tos+'</span>':'')+'<span class="sc'+(T.d>0?' bump':'')+'">'+T.t.s+'</span>'+(T.d>0?'<span class="plus">+'+T.d+'</span>':'')+'</div>'}
+  return '<div class="cw '+c.pos+' '+c.side+'">'+banHTML()+'<div class="corner"><div class="crows">'+row(A)+row(B)+'</div><div class="cside"><div class="per">'+esc(perLabel())+'</div><b class="clk js-clock">'+fmt(S.clock)+'</b>'+(c.detail?'<span class="shot js-shot">'+Math.ceil(S.shot)+'</span>':'')+'</div></div>'+nt+'</div>';
+}
+function fullHTML(c){
+  var A=team(0),B=team(1);
+  function tm(T){return '<div class="ft'+(T.d>0?' hit':'')+'" style="--tc:'+esc(T.t.c)+'"><div class="fname"><i class="chip"></i>'+lgImg(T)+'<span>'+esc(T.t.n)+'</span></div><div class="fscw"><span class="fsc'+(T.d>0?' bump':'')+'">'+T.t.s+'</span>'+(T.d>0?'<span class="plus">+'+T.d+'</span>':'')+'</div>'+(c.detail?det(T):'')+'</div>'}
+  var q=[],i;for(i=0;i<5;i++){if(i<=S.per)q.push((i<4?'第'+(i+1)+'節':'延長')+' '+S.teams[0].q[i]+'–'+S.teams[1].q[i])}
+  return '<div class="full">'+banHTML()+'<div class="ftag">'+esc(S.name)+'</div><div class="fgrid">'+tm(A)+'<div class="fmid"><div class="per">'+esc(perLabel())+'</div><b class="clk js-clock">'+fmt(S.clock)+'</b>'+(c.detail?'<span class="shot js-shot">'+Math.ceil(S.shot)+'</span>':'')+noteHTML()+'</div>'+tm(B)+'</div><div class="fq">'+q.join('　·　')+'</div></div>';
+}
+function render(){
+  document.body.classList.toggle('noshot',!S.shotOn);
+  deltas=[S.teams[0].s-shown[0],S.teams[1].s-shown[1]];
+  var c=S.bc,k=[0,.82,1,1.2][c.size]||1;
+  var st=$('stage');st.style.setProperty('--k',k);st.classList.toggle('hid',!!S.hideBoard);
+  st.innerHTML=S.ended?finalHTML():c.layout==='corner'?cornerHTML(c):c.layout==='strip'?stripHTML(c):c.layout==='strip2'?strip2HTML(c):c.layout==='full'?fullHTML(c):barHTML(c);
+  shown=[S.teams[0].s,S.teams[1].s];deltas=[0,0];
+  document.body.style.background=BGS[c.bg]||BGS.green;
+  renderIntro();
+  updPanel();
+}
+
+/* ---------- Logo ---------- */
+var LK=['a','b','lg'];
+function loadLogo(k,file){
+  if(LK.indexOf(k)<0||!file)return;
+  var rd=new FileReader();
+  rd.onerror=function(){note('讀取圖片失敗')};
+  rd.onload=function(){
+    var im=new Image();
+    im.onerror=function(){note('這個檔案不是可用的圖片')};
+    im.onload=function(){
+      var max=k==='lg'?200:160,out='';
+      [max,max*.75,max*.5].some(function(m){
+        var r=Math.min(1,m/Math.max(im.width,im.height)),w=Math.max(1,Math.round(im.width*r)),h=Math.max(1,Math.round(im.height*r));
+        var c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);
+        out=c.toDataURL('image/png');return out.length<70000;
+      });
+      if(out.length>=70000){note('圖片太複雜，請換較簡單的圖');return}
+      S.logos[k]=out;render();save();syLogo(k);note('Logo 已更新');
+    };
+    im.src=rd.result;
+  };
+  rd.readAsDataURL(file);
+}
+function clearLogo(k){if(LK.indexOf(k)<0)return;S.logos[k]='';render();save();syLogo(k)}
+function syLogo(k){if(SY.role!=='ctrl')return;syPost({t:'g',k:k,v:S.logos[k]||''},true,syTopic()+'/'+k)}
+function syLogos(){LK.forEach(function(k){if(S.logos[k])syLogo(k)})}
+
+/* ---------- 開場介紹 ---------- */
+var inSig='',inShown=false,inT=0;
+function introHTML(){
+  var I=S.intro,A=S.teams[0],B=S.teams[1];
+  function wing(t,cls){var n=String(t.n||''),fs=n.length<=2?12:n.length<=4?8.5:n.length<=7?6.2:4.6;
+    var u=S.logos&&S.logos[cls==='L'?'a':'b'];
+    if(u)return '<div class="in-wing '+cls+'" style="--tc:'+esc(t.c)+'"><div class="in-wlogo"><img alt="" src="'+u+'"><div class="in-wn2">'+esc(n)+'</div></div></div>';
+    return '<div class="in-wing '+cls+'" style="--tc:'+esc(t.c)+'"><div class="in-wname" style="font-size:calc(var(--iu)*'+fs+')">'+esc(n)+'</div></div>'}
+  function up(d,h){return h.replace('class="','class="in-up ').replace('<','<').replace('>',' style="--d:'+d+'s">')}
+  var sub=(I.game?'<div class="in-g in-up" style="--d:1.35s">'+esc(I.game)+'</div>':'');
+  var bar=(I.date||I.venue)?'<div class="in-bar in-up" style="--d:1.5s"><span>'+esc(I.date)+'</span><span>'+esc(I.venue)+'</span></div>':'';
+  var lu=S.logos&&S.logos.lg;
+  var lg=(I.league||I.season||lu)?'<div class="in-lg in-up" style="--d:1.65s">'+(lu?'<img class="in-lgimg" alt="" src="'+lu+'">':esc(I.league))+(I.season?'<small>'+esc(I.season)+'</small>':'')+'</div>':'';
+  return '<div class="in-ban">'+wing(A,'L')
+   +'<div class="in-c"><div class="in-t in-up" style="--d:.7s">'+esc(I.title||'')+'</div>'
+   +'<div class="in-lb in-up" style="--d:.85s"><span>'+esc(I.l)+'</span><span>'+esc(I.r)+'</span></div>'
+   +'<div class="in-m"><div class="in-up" style="--d:1s"><div class="in-n">'+esc(A.n)+'</div><div class="in-en">'+esc(I.en0)+'</div></div>'
+   +'<div class="in-vs in-up" style="--d:1.15s">VS.</div>'
+   +'<div class="in-up" style="--d:1s"><div class="in-n r">'+esc(B.n)+'</div><div class="in-en r" style="text-align:right">'+esc(I.en1)+'</div></div></div>'
+   +sub+bar+lg+'</div>'+wing(B,'R')+'</div>';
+}
+function renderIntro(force){
+  var e=$('intro');if(!e)return;var I=S.intro;
+  var want=!!(I&&I.on);
+  var sig=JSON.stringify([I,S.teams[0].n,S.teams[0].c,S.teams[1].n,S.teams[1].c,(S.logos.a||'').length,(S.logos.b||'').length,(S.logos.lg||'').length]);
+  clearTimeout(inT);
+  if(want){
+    if(!inShown||force){e.className='on go';e.innerHTML=introHTML();inShown=true;inSig=sig}
+    else if(sig!==inSig){e.className='on static';e.innerHTML=introHTML();inSig=sig}
+  }else if(inShown){
+    inShown=false;e.classList.remove('go','static');e.classList.add('out');
+    inT=setTimeout(function(){e.className='';e.innerHTML=''},600);
+  }
+}
+function toggleBoard(){S.hideBoard=!S.hideBoard;render();save()}
+function setIntro(on,replay){S.intro.on=on;if(on&&replay){inShown=false}render();save()}
+var PREV=false;
+var PREVAUTO=false;
+function setMode(m){
+  var was=PREV;PREV=m==='prev';document.body.classList.toggle('preview',PREV);document.body.classList.remove('show');
+  if(PREV&&!was){
+    document.body.classList.remove('clean');
+    var ce=$('syCode'),cv=ce?(ce.value||'').trim().toUpperCase():'';
+    if(!syOK(SY.code)&&syOK(cv))SY.code=cv;
+    if(SY.role==='off'&&syOK(SY.code)){PREVAUTO=true;syRole('view');note('預覽模式：已連到操控端，畫面會即時跟著變動（Esc 回控制模式）')}
+    else if(SY.role==='ctrl')note('預覽模式：這台是操控端，畫面即時同步給其他裝置（Esc 回控制模式）');
+    else if(SY.role==='view')note('預覽模式：跟著操控端即時更新（Esc 回控制模式）');
+    else note('預覽模式：不能操作。想與操控端聯動，請先在「跨裝置聯動」輸入房間代碼（Esc 回控制模式）');
+  }else if(!PREV&&was&&PREVAUTO){PREVAUTO=false;syRole('off')}
+}
+
+/* ---------- panel ---------- */
+function teamPanel(i){
+  return '<div class="tp"><div class="row"><input type="color" data-in="c'+i+'" aria-label="球衣顏色"><input type="text" data-in="n'+i+'" maxlength="14" aria-label="隊名"></div>'
+   +'<div class="big" id="sc'+i+'">0</div>'
+   +'<div class="row"><button class="b good" data-a="score" data-v="'+i+':1">+1</button><button class="b good" data-a="score" data-v="'+i+':2">+2</button><button class="b good" data-a="score" data-v="'+i+':3">+3</button><button class="b" data-a="score" data-v="'+i+':-1">−1</button></div>'
+   +'<div class="lbl">犯規（本節）<b id="fc'+i+'"></b></div><div class="row"><button class="b" data-a="foul" data-v="'+i+':-1">−</button><button class="b" data-a="foul" data-v="'+i+':1">+</button></div>'
+   +'<div class="row"><button class="b" data-a="to" data-v="'+i+'">暫停（剩 <span id="tl'+i+'"></span>）</button><button class="b sm" data-a="toadj" data-v="'+i+':1" title="剩餘暫停 +1" aria-label="剩餘暫停加一">+</button><button class="b sm" data-a="toadj" data-v="'+i+':-1" title="剩餘暫停 −1" aria-label="剩餘暫停減一">−</button></div></div>';
+}
+function seg(label,key,opts){
+  return '<div class="lbl">'+label+'</div><div class="row">'+opts.map(function(o){return '<button class="b" data-a="bc" data-k="'+key+'" data-v="'+o[0]+'">'+o[1]+'</button>'}).join('')+'</div>';
+}
+function buildPanel(){
+  $('panel').innerHTML=
+   '<div class="ph"><b>轉播記分</b><span class="row" style="margin:0"><button class="b sm" data-a="modeprev">預覽模式</button><button class="b sm" data-a="hideboard" id="hbBtn">隱藏計分板</button><button class="b sm" data-a="clean">乾淨畫面（H）</button><button class="b sm" data-a="fs">全螢幕</button></span></div>'
+  +'<details open><summary>比分與犯規</summary><div class="grid2">'+teamPanel(0)+teamPanel(1)+'</div><div class="row"><button class="b" data-a="undo">復原上一次得分（Z）</button></div></details>'
+  +'<details open><summary>計時</summary><div class="big js-clock" id="clkBig">10:00</div>'
+  +'<div class="row"><button class="b pri" data-a="clock" id="runBtn">開始計時（空白鍵）</button><button class="b" data-a="next">下一節</button><button class="b" data-a="end" id="endBtn">結束比賽</button></div>'
+  +'<div class="row"><button class="b" data-a="officialpause">官方暫停</button><button class="b" data-a="clearaux">結束暫停</button><button class="b" data-a="refundaux" id="refundBtn">取消暫停（退回次數）</button></div>'
+  +'<div class="row"><button class="b" data-a="adj" data-v="-10">−10秒</button><button class="b" data-a="adj" data-v="-1">−1秒</button><button class="b" data-a="adj" data-v="1">+1秒</button><button class="b" data-a="adj" data-v="10">+10秒</button></div>'
+  +'<div class="lbl">直接設定時間（分 : 秒）</div><div class="row"><input type="number" id="cm" min="0" value="10" style="width:64px;flex:none" aria-label="分"><span>:</span><input type="number" id="cs" min="0" max="59" value="0" style="width:64px;flex:none" aria-label="秒"><button class="b" data-a="setclock">設定</button></div>'
+  +'<div class="lbl">節次</div><div class="row"><select id="perSel" aria-label="節次"><option value="0">第1節</option><option value="1">第2節</option><option value="2">第3節</option><option value="3">第4節</option><option value="4">延長賽</option></select></div>'
+  +'<div class="noshot-h"><div class="lbl">進攻計時 <b class="js-shot" style="font-size:16px"></b></div><div class="row"><button class="b" data-a="shot" data-v="24">24 秒</button><button class="b" data-a="shot" data-v="14">14 秒</button></div></div>'
+  +'<div class="lbl">球權箭頭</div><div class="row"><button class="b" data-a="arrow" data-v="0">◀ 左隊</button><button class="b" data-a="arrow" data-v="-1">無</button><button class="b" data-a="arrow" data-v="1">右隊 ▶</button></div>'
+  +'<div class="lbl">目前球權（換球權會把進攻計時重設為 24 秒）</div><div class="row"><button class="b" data-a="poss" data-v="0">◀ 左隊持球</button><button class="b" data-a="poss" data-v="1">右隊持球 ▶</button></div><div class="row"><button class="b" data-a="swap">球權互換（P）</button><button class="b" data-a="autoposs" id="autoPossBtn">自動換球權：開</button></div><p class="note2">左右隊加 2 分或 3 分時，會自動換給對方並重設 24 秒。</p></details>'
+  +'<details open><summary>畫面樣式</summary>'
+  +seg('版型','layout',[['bar','底部記分條'],['strip','橫條（單列）'],['strip2','橫條（雙層）'],['corner','角落小記分'],['full','全螢幕']])
+  +seg('位置','pos',[['bottom','下方'],['top','上方']])
+  +seg('靠哪一邊（角落版型）','side',[['left','靠左'],['right','靠右']])
+  +seg('大小','size',[['1','小'],['2','中'],['3','大']])
+  +seg('犯規、暫停、進攻計時','detail',[['true','顯示'],['false','隱藏']])
+  +seg('背景顏色（OBS 用色鍵去背）','bg',[['green','綠幕'],['blue','藍幕'],['black','黑色']])
+  +'<div class="lbl">比賽名稱（顯示在記分條上方）</div><div class="row"><input type="text" data-in="game" maxlength="30" aria-label="比賽名稱"></div></details>'
+  +'<details open><summary>Logo（自訂）</summary><p class="note2">上傳圖片（PNG 透明背景最佳）。左右隊 Logo 會出現在計分板與開場介紹；賽事 Logo 出現在開場介紹下方。</p>'
+  +lgRow('a','左隊 Logo')+lgRow('b','右隊 Logo')+lgRow('lg','賽事 Logo')+'</details>'
+  +'<details open><summary>開場介紹</summary><div class="row"><button class="b pri" data-a="introshow">顯示開場</button><button class="b" data-a="introhide">隱藏開場</button></div>'
+  +'<p class="note2">網頁一開啟會先顯示開場介紹；按「開始計時」會自動收起。左右兩側用兩隊的名稱與顏色。</p>'
+  +'<div class="lbl">標題</div><input id="in_title" aria-label="標題">'
+  +'<div class="row"><div style="flex:1"><div class="lbl">左隊標籤</div><input id="in_l" placeholder="例：AWAY／客隊" aria-label="左隊標籤"></div><div style="flex:1"><div class="lbl">右隊標籤</div><input id="in_r" placeholder="例：HOME／主隊" aria-label="右隊標籤"></div></div>'
+  +'<div class="row"><div style="flex:1"><div class="lbl">左隊英文名</div><input id="in_en0" aria-label="左隊英文名"></div><div style="flex:1"><div class="lbl">右隊英文名</div><input id="in_en1" aria-label="右隊英文名"></div></div>'
+  +'<div class="lbl">場次</div><input id="in_game" placeholder="例：GAME 12" aria-label="場次">'
+  +'<div class="row"><div style="flex:1"><div class="lbl">日期時間</div><input id="in_date" placeholder="例：2026.04.12 SUN 14:30" aria-label="日期時間"></div><div style="flex:1"><div class="lbl">場地</div><input id="in_venue" aria-label="場地"></div></div>'
+  +'<div class="row"><div style="flex:1"><div class="lbl">賽事名稱</div><input id="in_league" aria-label="賽事名稱"></div><div style="flex:1"><div class="lbl">賽季／副標</div><input id="in_season" aria-label="賽季"></div></div></details>'
+  +'<details open class="keep"><summary>跨裝置聯動</summary><p class="note2">兩台裝置輸入相同房間代碼：一台選「操控端」記分，另一台選「顯示端」顯示記分畫面，會自動同步。知道代碼的人都能連入，請勿公開。</p>'
+  +'<div class="row"><input id="syCode" placeholder="房間代碼（6–16 位英數字）" maxlength="16" autocapitalize="characters" style="text-transform:uppercase" aria-label="房間代碼"><button class="b" data-a="sygen" style="flex:none">產生</button></div>'
+  +'<div class="row"><button class="b" data-a="syctrl" id="syC">操控端</button><button class="b" data-a="syview" id="syV">顯示端</button><button class="b" data-a="syoff" id="syO">關閉聯動</button></div>'
+  +'<p class="note2" id="syStat"></p>'
+  +'<div class="row"><button class="b" data-a="sylink">產生連結（免輸入代碼）</button></div>'
+  +'<div id="syLinks" hidden><div class="lbl">你的網站網址（連結會用這個產生；用 GitHub Pages 開啟時會自動帶入）</div><input id="syBase" placeholder="https://帳號.github.io/倉庫名/" aria-label="網站網址" style="margin-bottom:6px"><p class="note2" id="syBaseMsg"></p><div class="lbl">顯示端連結：另一台裝置開啟即自動連線</div><div class="row"><input id="syL1" readonly aria-label="顯示端連結"><button class="b sm" data-a="sycopy" data-v="syL1" style="flex:none">複製</button></div>'
+  +'<div class="lbl">操控端連結：第二台操作者用</div><div class="row"><input id="syL2" readonly aria-label="操控端連結"><button class="b sm" data-a="sycopy" data-v="syL2" style="flex:none">複製</button></div><button class="b" data-a="syshare" id="syShare" hidden>分享連結…</button></div></details>'
+  +'<details><summary>其他</summary><label class="chk"><input type="checkbox" id="snd"> 音效</label>'
+  +'<div class="row"><label class="lbl" style="margin:0">每節（分）</label><input type="number" id="qlen" min="1" style="width:70px;flex:none"><label class="lbl" style="margin:0">延長賽（分）</label><input type="number" id="otlen" min="1" style="width:70px;flex:none"></div>'
+  +'<div class="row"><label class="lbl" style="margin:0">暫停次數 上半場</label><input type="number" id="toH1" min="0" max="20" style="width:56px;flex:none"><label class="lbl" style="margin:0">下半場</label><input type="number" id="toH2" min="0" max="20" style="width:56px;flex:none"><label class="lbl" style="margin:0">延長賽</label><input type="number" id="toOT" min="0" max="20" style="width:56px;flex:none"></div>'
+  +'<label class="chk"><input type="checkbox" id="autoEnd"> 終場自動結束並顯示節比分</label>'
+  +'<label class="chk"><input type="checkbox" id="shotOn"> 使用 24 秒進攻計時</label>'
+  +'<div class="row"><button class="b bad" data-a="reset">開始新比賽</button></div>'
+  +'<div class="kbd">快捷鍵（面板隱藏時也能用）：<br><kbd>空白鍵</kbd> 開始／暫停　<kbd>H</kbd> 隱藏面板<br>左隊 <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 加分　右隊 <kbd>8</kbd><kbd>9</kbd><kbd>0</kbd> 加分<br><kbd>R</kbd> 進攻計時 24　<kbd>T</kbd> 進攻計時 14　<kbd>Z</kbd> 復原得分</div></details>';
+}
+function lgRow(k,t){return '<div class="lgrow"><img class="thumb" id="lgt_'+k+'" alt="" style="visibility:hidden"><label class="b" for="lgf_'+k+'">'+t+'：選擇圖片</label><input type="file" accept="image/*" id="lgf_'+k+'"><button class="b sm" data-a="lgclear" data-v="'+k+'">移除</button></div>'}
+function updPanel(){
+  var p=$('panel');if(!p.firstChild)return;
+  var q=function(i){return p.querySelector('[data-in="'+i+'"]')};
+  [0,1].forEach(function(i){
+    $('sc'+i).textContent=S.teams[i].s;$('fc'+i).textContent=' '+S.teams[i].f[S.per];$('tl'+i).textContent=team(i).left;
+    var n=q('n'+i),c=q('c'+i);if(document.activeElement!==n)n.value=S.teams[i].n;c.value=S.teams[i].c;
+  });
+  var g=q('game');if(document.activeElement!==g)g.value=S.name;
+  $('runBtn').textContent=(S.run?'暫停計時':'開始計時')+'（空白鍵）';
+  $('perSel').value=String(S.per);$('snd').checked=!!S.sound;
+  if(document.activeElement!==$('qlen'))$('qlen').value=S.qlen;if(document.activeElement!==$('otlen'))$('otlen').value=S.otlen;
+  p.querySelectorAll('[data-a="bc"]').forEach(function(b){b.classList.toggle('on',String(S.bc[b.dataset.k])===b.dataset.v)});
+  p.querySelectorAll('[data-a="arrow"]').forEach(function(b){b.classList.toggle('on',String(S.arrow)===b.dataset.v)});
+  p.querySelectorAll('[data-a="poss"]').forEach(function(b){b.classList.toggle('on',String(S.poss)===b.dataset.v)});
+  var ab=$('autoPossBtn');if(ab)ab.textContent='自動換球權：'+(S.autoPoss===false?'關':'開');
+  var eb=$('endBtn');if(eb)eb.textContent=S.ended?'繼續比賽':'結束比賽';
+  var rb=$('refundBtn');if(rb)rb.disabled=!(S.aux.label&&S.aux.team>=0&&S.aux.per!=null);
+  ['toH1','toH2','toOT'].forEach(function(k){var e=$(k);if(e&&document.activeElement!==e)e.value=lim(k,{toH1:2,toH2:3,toOT:1}[k])});
+  var ae=$('autoEnd');if(ae)ae.checked=S.autoEnd!==false;
+  var se=$('shotOn');if(se)se.checked=!!S.shotOn;
+  ['title','l','r','en0','en1','game','date','venue','league','season'].forEach(function(k){var e=$('in_'+k);if(e&&document.activeElement!==e)e.value=S.intro[k]||''});
+  var hb=$('hbBtn');if(hb)hb.textContent=S.hideBoard?'顯示計分板':'隱藏計分板';
+  ['a','b','lg'].forEach(function(k){var t=$('lgt_'+k);if(t){if(S.logos[k]){t.src=S.logos[k];t.style.visibility='visible'}else{t.removeAttribute('src');t.style.visibility='hidden'}}});
+  var sc=$('syCode');if(sc&&document.activeElement!==sc)sc.value=SY.code;
+  [['syC','ctrl'],['syV','view'],['syO','off']].forEach(function(x){var e=$(x[0]);if(e)e.classList.toggle('pri',SY.role===x[1])});
+  var ss=$('syStat');if(ss)ss.textContent=syStat;
+}
+$('panel').addEventListener('click',function(e){
+  var b=e.target.closest('[data-a]');if(!b)return;
+  var a=b.dataset.a,v=b.dataset.v;
+  if(a==='sylink'){syLinks();return}
+  if(a==='sycopy'){syCopy(v);return}
+  if(a==='syshare'){syShare();return}
+  if(a==='sygen'){SY.code=syGen();$('syCode').value=SY.code;if(SY.role!=='off')syRole(SY.role);else sySave();return}
+  if(a==='syctrl'||a==='syview'||a==='syoff'){var cv=($('syCode').value||'').trim().toUpperCase();if(a!=='syoff'){if(!syOK(cv)){note('房間代碼需為 6–16 位英數字');return}SY.code=cv}syRole(a==='syctrl'?'ctrl':a==='syview'?'view':'off');return}
+  if(SY.role==='view'&&['clean','full','modeprev','sylink','sycopy','syshare'].indexOf(a)<0)return;
+  if(a==='score'){var x=v.split(':');addPts(+x[0],+x[1])}
+  else if(a==='foul'){var y=v.split(':');adjFoul(+y[0],+y[1])}
+  else if(a==='to')callTO(+v);
+  else if(a==='clock')toggleClock();
+  else if(a==='next')nextPeriod();
+  else if(a==='adj')adjClock(+v);
+  else if(a==='setclock')setClock();
+  else if(a==='shot')setShot(+v);
+  else if(a==='arrow')setArrow(+v);
+  else if(a==='officialpause')officialPause();
+  else if(a==='clearaux')clearAux();
+  else if(a==='refundaux')cancelTO(true);
+  else if(a==='end')toggleEnd();
+  else if(a==='toadj'){var z=v.split(':');adjTO(+z[0],+z[1])}
+  else if(a==='poss')setPossBtn(+v);
+  else if(a==='swap')swapPoss();
+  else if(a==='autoposs')toggleAutoPoss();
+  else if(a==='undo')undo();
+  else if(a==='bc'){var k=b.dataset.k;S.bc[k]=(v==='true'?true:v==='false'?false:(k==='size'?+v:v));render();save()}
+  else if(a==='clean')setClean(true);
+  else if(a==='modeprev')setMode('prev');
+  else if(a==='hideboard')toggleBoard();
+  else if(a==='lgclear')clearLogo(v);
+  else if(a==='introshow')setIntro(true,true);
+  else if(a==='introhide')setIntro(false);
+  else if(a==='fs')toggleFs();
+  else if(a==='reset')resetGame();
+});
+$('panel').addEventListener('input',function(e){
+  var t=e.target,k=t.dataset&&t.dataset.in;
+  if(k){
+    if(k==='n0'||k==='n1'){S.teams[+k[1]].n=t.value}
+    else if(k==='c0'||k==='c1'){S.teams[+k[1]].c=t.value}
+    else if(k==='game'){S.name=t.value}
+    render();save();return;
+  }
+  else if(t.id==='snd'){S.sound=t.checked;if(t.checked){ctx();sfx.score(1)}save()}
+  else if(t.id==='qlen'){S.qlen=Math.max(1,parseInt(t.value,10)||10);save()}
+  else if(t.id==='otlen'){S.otlen=Math.max(1,parseInt(t.value,10)||5);save()}
+  else if(t.id&&t.id.indexOf('in_')===0){S.intro[t.id.slice(3)]=t.value;renderIntro();save()}
+  else if(t.id==='toH1'||t.id==='toH2'||t.id==='toOT'){var n=parseInt(t.value,10);S[t.id]=isNaN(n)?0:Math.max(0,Math.min(20,n));render();save()}
+  else if(t.id==='autoEnd'){S.autoEnd=t.checked;save()}
+  else if(t.id==='shotOn'){S.shotOn=t.checked;S.shot=24;if(!S.shotOn&&S.flag&&S.flag.indexOf('秒違例')>0)S.flag='';render();save()}
+});
+$('panel').addEventListener('change',function(e){
+  var t=e.target;if(t.type==='file'&&t.id.indexOf('lgf_')===0){if(t.files&&t.files[0])loadLogo(t.id.slice(4),t.files[0]);t.value='';return}
+  if(e.target.id==='perSel')setPer(+e.target.value);
+});
+
+/* ---------- misc UI ---------- */
+var toastT=0;
+function note(m){var e=$('camMsg');if(e)e.textContent=m;var t=$('toast');if(t){t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(function(){t.hidden=true},2400)}}
+var cleanT=0;
+function setClean(on){document.body.classList.toggle('clean',on);document.body.classList.remove('show');if(on)hideSoon()}
+function hideSoon(){clearTimeout(cleanT)}
+['pointermove','pointerdown'].forEach(function(ev){window.addEventListener(ev,function(){
+  if(!document.body.classList.contains('clean')&&!PREV)return;
+  document.body.classList.add('show');document.body.classList.remove('clean-cursor');
+  clearTimeout(cleanT);cleanT=setTimeout(function(){document.body.classList.remove('show')},4000);
+},{passive:true})});
+function toggleFs(){
+  try{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen()}catch(e){note('無法進入全螢幕，請用瀏覽器的全螢幕功能（F11）')}
+}
+document.addEventListener('keydown',function(e){
+  if(PREV){if(e.key==='Escape'||e.key==='m'||e.key==='M')setMode('ctrl');return}
+  if(SY.role==='view')return;
+  var tg=e.target&&e.target.tagName;if(tg==='INPUT'||tg==='SELECT'||tg==='TEXTAREA')return;
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  var k=e.key;
+  if(k===' '){e.preventDefault();toggleClock()}
+  else if(k==='h'||k==='H')setClean(!document.body.classList.contains('clean'));
+  else if(k==='b'||k==='B')toggleBoard();
+  else if(k==='1')addPts(0,1);else if(k==='2')addPts(0,2);else if(k==='3')addPts(0,3);
+  else if(k==='8')addPts(1,1);else if(k==='9')addPts(1,2);else if(k==='0')addPts(1,3);
+  else if(k==='r'||k==='R')setShot(24);else if(k==='t'||k==='T')setShot(14);
+  else if(k==='z'||k==='Z')undo();
+  else if(k==='p'||k==='P')swapPoss();
+});
+
+/* ---------- start ---------- */
+buildPanel();render();syConnect();
+</script>
+</body>
+</html>
